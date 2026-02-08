@@ -6,21 +6,25 @@ from bpmn_assistant.core import MessageItem
 
 
 class AvailableProvidersRequest(BaseModel):
+    """Request model for checking available LLM providers."""
     api_keys: dict[str, str] | None = None  # Optional API keys from user
 
 
 class BpmnToJsonRequest(BaseModel):
+    """Request model for converting BPMN XML to JSON format."""
     bpmn_xml: str  # The BPMN XML to be converted to JSON
     api_keys: dict[str, str] | None = None  # Optional API keys from user
 
 
 class DetermineIntentRequest(BaseModel):
+    """Request model for determining user intent from message history."""
     message_history: list[MessageItem]  # The message history
     model: str  # The model to be used
     api_keys: dict[str, str] | None = None  # Optional API keys from user
 
 
 class ModifyBpmnRequest(BaseModel):
+    """Request model for creating or modifying BPMN processes."""
     message_history: list[MessageItem]  # The message history
     process: Any | None  # The process to be updated (if it exists)
     model: str  # The model to be used
@@ -28,6 +32,7 @@ class ModifyBpmnRequest(BaseModel):
 
 
 class ConversationalRequest(BaseModel):
+    """Request model for conversational interactions with the assistant."""
     message_history: list[MessageItem]  # The message history
     process: list[dict[str, Any]] | None  # The current process (if it exists)
     model: str  # The model to be used

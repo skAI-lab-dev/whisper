@@ -87,7 +87,11 @@ bpmn_xml_generator = BpmnXmlGenerator()
 @app.get("/")
 async def health_check():
     """Health check endpoint for Render"""
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "service": "bpmn-assistant",
+        "version": "1.0.0"
+    }
 
 
 @app.head("/health")
