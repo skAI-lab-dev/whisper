@@ -19,8 +19,8 @@ def _validate_determine_intent(response: dict) -> None:
     if "intent" not in response:
         raise ValueError("Invalid response: 'intent' key not found")
 
-    if response["intent"] not in ["modify", "talk"]:
-        raise ValueError("Invalid response: 'intent' must be 'modify' or 'talk'")
+    if response["intent"] not in ["modify", "talk", "analyze"]:
+        raise ValueError("Invalid response: 'intent' must be 'modify', 'talk', or 'analyze'")
 
 
 class DetermineIntentResponse(BaseModel):

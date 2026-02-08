@@ -1,0 +1,11 @@
+/* Hide BPMN.IO watermark globally */
+.djs-powered-by,
+.djs-powered-by *,
+[class*="powered-by"],
+[class*="powered"],
+.bjs-powered-by,
+.bjs-powered-by * {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+}

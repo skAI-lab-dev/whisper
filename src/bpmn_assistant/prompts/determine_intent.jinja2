@@ -3,22 +3,33 @@
 ---
 
 Based on this message history, determine whether the last user message indicates that the user wants to:
-1. Make a modification to the process or create a new process.
-2. Ask for information or make conversation.
+1. Make a modification to an existing BPMN process (intent: "modify")
+2. Create a new process with sufficient detail (intent: "modify") 
+3. Describe a process but needs more information (intent: "analyze")
+4. Ask for information or make conversation (intent: "talk")
 
-IMPORTANT: If a BPMN process already exists in the conversation (visible in the message history), and the user gives a short imperative command or instruction (like "Add X", "Remove Y", "Change Z", etc.), this should be interpreted as a MODIFICATION REQUEST (intent: "modify"), NOT as a request for conversation.
+IMPORTANT: If a BPMN process already exists in the conversation (visible in the message history), and the user gives a short imperative command or instruction (like "Add X", "Remove Y", "Change Z", etc.), this should be interpreted as a MODIFICATION REQUEST (intent: "modify").
 
-Example messages where the user wants to make a modification or create a new process:
-- a literal description of the process
-- "Create this process: [description of the process]"
-- "Build this: [description of the process]"
+Example messages where the user wants to make a modification to existing process:
 - "Remove the task where the manager needs to approve the budget."
 - "Add a parallel gateway before the task to check the budget."
 - "Change the order of the last two tasks."
 - "Then change it."
-- "The process consists of the manager approving the budget, then the task to check the budget, and finally the task to create the report."
-- "After entering the grade, the professor should be notified."
-- "Visualize this process: [description of the process]"
+
+Example messages where the user wants to create a new process with sufficient detail:
+- "Create this process: [detailed description with all actors, steps, decisions, timing]"
+- "Build this: [comprehensive process description]"
+- "Visualize this process: [complete process with all details]"
+
+Example messages where the user describes a process but needs more information (intent: "analyze"):
+- "Бухгалтер отправляет email для подтверждения"
+- "Менеджер проверяет заказ"
+- "Система обрабатывает платеж"
+- "Клиент подает заявку"
+- "Документ проходит согласование"
+- "хочу описать процесс бухгалтерии по заполнению документов бухгалтером"
+- "опиши процесс работы бухгалтеров с документами"
+- Any vague or incomplete process description that lacks key details
 
 Example messages where the user is asking for information or making conversation:
 - "Hello"
@@ -27,25 +38,34 @@ Example messages where the user is asking for information or making conversation
 - "I don't understand what happens in that big exclusive gateway after the first task."
 - "Tell me more about that event."
 - "Can you help me create a new process?"
-- "I will explain the process to you, and you will then visualize it, ok?"
 - "Let's design a new process together"
 - "Can we work on a process?"
 - "I want to create a process but I need help brainstorming first"
 - "Let's build something together"
 - "I'd like to design a process"
 
-Your response will be in the form of a JSON object with a single key, "intent", which will have the value "modify" if the user wants to make a modification or create a new process, or "talk" if the user is asking for information or making conversation.
+Your response will be in the form of a JSON object with a single key, "intent", which will have the value:
+- "modify" if the user wants to make a modification to existing process or create a new process with sufficient detail
+- "analyze" if the user describes a process but needs more information
+- "talk" if the user is asking for information or making conversation
 
-Response if the user wants to make a modification or create a new process:
+Response if the user wants to make a modification or create a new process with sufficient detail:
 ```json
 {
-    "intent": "modify",
+    "intent": "modify"
+}
+```
+
+Response if the user describes a process but needs more information:
+```json
+{
+    "intent": "analyze"
 }
 ```
 
 Response if the user is asking for information or making conversation:
 ```json
 {
-    "intent": "talk",
+    "intent": "talk"
 }
 ```

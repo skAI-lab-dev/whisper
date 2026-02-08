@@ -3,13 +3,7 @@
     <div class="sticky-top">
       <div class="d-flex align-center justify-space-between pa-2 gap-4">
         <div class="d-flex align-center">
-          <v-icon
-            icon="mdi-chart-timeline-variant"
-            color="primary"
-            size="x-large"
-            class="mr-2"
-          />
-          <span class="app-title">BPMN Assistant</span>
+          <!-- Logo removed to avoid duplication with ProcessWorkspace -->
         </div>
         <div class="d-flex align-center">
           <v-tooltip text="New chat" location="bottom">
@@ -61,11 +55,7 @@
               </v-btn>
             </template>
           </v-tooltip>
-          <ModelPicker
-            @select-model="setSelectedModel"
-            :has-images="hasImages"
-            ref="modelPicker"
-          />
+          <!-- Model is hardcoded to GPT-5 -->
         </div>
       </div>
     </div>
@@ -94,7 +84,7 @@
       <div v-if="messages.length === 0">
         <MessageCard
           role="assistant"
-          content="Welcome to BPMN Assistant! I can help you understand and create BPMN processes. Let's start by discussing your BPMN needs or creating a new process from scratch. How would you like to begin?"
+          content="Добро пожаловать в BPMN Assistant! Я могу помочь вам понять и создать BPMN процессы. Давайте начнем с обсуждения ваших потребностей в BPMN или создания нового процесса с нуля. Как бы вы хотели начать?"
         />
       </div>
 
@@ -145,60 +135,68 @@
             multiple
             style="display: none"
           />
-          <v-tooltip
-            :text="
-              !isOpenAIModel
-                ? 'Image uploads are only available for OpenAI models'
-                : 'Upload image'
-            "
-            location="top"
-          >
-            <template v-slot:activator="{ props }">
-              <v-btn
-                v-bind="props"
-                @click="triggerFileInput"
-                :disabled="isLoading || !isOpenAIModel"
-                icon="mdi-image-plus"
-                variant="text"
-                size="small"
-                class="attach-button"
-                color="grey-darken-1"
+          
+          <div class="input-container">
+            <div class="input-actions">
+              <v-tooltip
+                text="Загрузить изображение"
+                location="top"
               >
-              </v-btn>
-            </template>
-          </v-tooltip>
-          <v-textarea
-            label="Message BPMN Assistant..."
-            v-model="currentInput"
-            :disabled="isLoading"
-            :counter="10000"
-            rows="4"
-            @keydown.enter.prevent="handleKeyDown"
-            @paste="handlePaste"
-            hide-details
-            class="input-textarea"
-            density="comfortable"
-            variant="outlined"
-            bg-color="white"
-          >
-          </v-textarea>
-          <v-btn
-            @click="handleMessageSubmit"
-            :disabled="isLoading || (!currentInput.trim() && selectedImages.length === 0)"
-            color="primary"
-            class="send-button"
-            icon="mdi-send"
-            variant="text"
-            size="small"
-          >
-          </v-btn>
+                <template v-slot:activator="{ props }">
+                  <v-btn
+                    v-bind="props"
+                    @click="triggerFileInput"
+                    :disabled="isLoading"
+                    icon="mdi-plus"
+                    variant="text"
+                    size="small"
+                    class="action-button"
+                    color="grey-darken-1"
+                  >
+                  </v-btn>
+                </template>
+              </v-tooltip>
+              
+              <VoiceInput
+                :disabled="isLoading"
+                @transcript="handleVoiceTranscript"
+                @error="handleVoiceError"
+              />
+            </div>
+            
+            <v-textarea
+              placeholder="Начните описывать ваш процесс"
+              v-model="currentInput"
+              :disabled="isLoading"
+              :counter="10000"
+              rows="3"
+              auto-grow
+              @keydown.enter.prevent="handleKeyDown"
+              @paste="handlePaste"
+              hide-details
+              class="input-textarea"
+              density="comfortable"
+              variant="outlined"
+              bg-color="white"
+              flat
+            >
+            </v-textarea>
+            
+            <v-btn
+              @click="handleMessageSubmit"
+              :disabled="isLoading || (!currentInput.trim() && selectedImages.length === 0)"
+              color="primary"
+              class="send-button"
+              icon="mdi-send"
+              variant="text"
+              size="small"
+            >
+            </v-btn>
+          </div>
         </div>
       </div>
     </div>
 
-    <p class="text-caption text-center mt-2 mb-2">
-      This application uses LLMs and may produce varying results.
-    </p>
 
     <v-snackbar
       v-model="showImageLimitSnackbar"
@@ -221,10 +219,11 @@
 </template>
 
 <script>
-import ModelPicker from './ModelPicker.vue';
+// ModelPicker removed - using hardcoded GPT-5
 import MessageCard from './MessageCard.vue';
 import LoadingIndicator from './LoadingIndicator.vue';
 import ApiKeysModal from './ApiKeysModal.vue';
+import VoiceInput from './VoiceInput.vue';
 import { toRaw } from 'vue';
 import Intent from '../enums/Intent';
 import { bpmnAssistantUrl, isHostedVersion } from '../config';
@@ -233,10 +232,10 @@ import { getApiKeys } from '../utils/apiKeys';
 export default {
   name: 'ChatInterface',
   components: {
-    ModelPicker,
     MessageCard,
     LoadingIndicator,
     ApiKeysModal,
+    VoiceInput,
   },
   props: {
     onBpmnXmlReceived: Function,
@@ -250,7 +249,7 @@ export default {
       isLoading: false,
       messages: [],
       currentInput: '',
-      selectedModel: '',
+      selectedModel: 'gpt-5', // Hardcoded to GPT-5
       hasError: false,
       errorMessage: '',
       defaultErrorMessage: 'An error occurred while processing your request. Please try again.',
@@ -262,6 +261,9 @@ export default {
       hasAvailableProviders: false,
       isHostedVersion: isHostedVersion,
     };
+  },
+  mounted() {
+    this.loadProcessState();
   },
   computed: {
     isOpenAIModel() {
@@ -285,10 +287,7 @@ export default {
       this.onBpmnJsonReceived(null);
       this.onBpmnXmlReceived('');
     },
-    setSelectedModel(model) {
-      this.selectedModel = model;
-      console.log('Selected model:', model);
-    },
+    // setSelectedModel removed - using hardcoded GPT-5
     handleKeyDown(event) {
       if (event.shiftKey && event.key === 'Enter') {
         // Manually insert a newline character
@@ -345,6 +344,9 @@ export default {
       this.messages.push(message);
       this.currentInput = '';
       this.selectedImages = []; // Clear selected images after sending
+      
+      // Save process state
+      this.saveProcessState();
 
       this.$nextTick(() => {
         this.scrollToBottom();
@@ -364,14 +366,25 @@ export default {
           this.$nextTick(() => {
             this.scrollToBottom();
           });
-          const { bpmnXml, bpmnJson } = await this.modify(
+          const result = await this.modify(
             this.process,
             this.selectedModel
           );
-          this.onBpmnJsonReceived(bpmnJson);
-          this.onBpmnXmlReceived(bpmnXml);
-          this.isLoading = false;
-          await this.talk(bpmnJson, this.selectedModel, true); // Make final comment
+          
+          // Check if BPMN was actually created (not just analysis)
+          if (result && result.bpmnJson && result.bpmnXml) {
+            this.onBpmnJsonReceived(result.bpmnJson);
+            this.onBpmnXmlReceived(result.bpmnXml);
+            this.isLoading = false;
+            await this.talk(result.bpmnJson, this.selectedModel, true); // Make final comment
+            this.$nextTick(() => {
+              this.scrollToBottom();
+            });
+          }
+          // If result is null, it means we got analysis and it was already handled
+          break;
+        case Intent.ANALYZE:
+          await this.analyze(this.selectedModel);
           this.$nextTick(() => {
             this.scrollToBottom();
           });
@@ -483,9 +496,25 @@ export default {
     async modify(process, selectedModel) {
       try {
         const apiKeys = getApiKeys();
+        
+        // Parse process if it's a string (JSON)
+        let parsedProcess = null;
+        if (process) {
+          if (typeof process === 'string') {
+            try {
+              parsedProcess = JSON.parse(process);
+            } catch (e) {
+              console.error('Error parsing process JSON:', e);
+              parsedProcess = null;
+            }
+          } else {
+            parsedProcess = process;
+          }
+        }
+        
         const payload = {
           message_history: toRaw(this.messages),
-          process: process,
+          process: parsedProcess,
           model: selectedModel,
           api_keys: apiKeys,
         };
@@ -505,6 +534,20 @@ export default {
 
         const data = await response.json();
 
+        // Check if we received analysis instead of BPMN data
+        if (data.needs_analysis) {
+          // Add the analysis as an assistant message
+          this.messages.push({ 
+            content: data.analysis, 
+            role: 'assistant' 
+          });
+          this.isLoading = false;
+          this.$nextTick(() => {
+            this.scrollToBottom();
+          });
+          return null; // Return null to indicate no BPMN was created
+        }
+
         console.log('BPMN JSON received:', data.bpmn_json);
 
         return {
@@ -514,6 +557,64 @@ export default {
       } catch (error) {
         console.error('Error modifying BPMN:', error);
         this.isLoading = false;
+        this.setError(error?.message);
+      }
+    },
+    async analyze(selectedModel) {
+      try {
+        const apiKeys = getApiKeys();
+        const payload = {
+          message_history: toRaw(this.messages),
+          model: selectedModel,
+          api_keys: apiKeys,
+        };
+
+        const response = await fetch(`${bpmnAssistantUrl}/analyze`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) {
+          console.error(`HTTP error! Status: ${response.status}`);
+          await this.handleErrorResponse(response, 'Unable to analyze the process.');
+          return;
+        }
+
+        const data = await response.json();
+        
+        // Check if we have enough information to create BPMN
+        if (data.ready_to_create) {
+          // We have enough information, create the BPMN diagram
+          this.isLoading = true;
+          this.$nextTick(() => {
+            this.scrollToBottom();
+          });
+          
+          const result = await this.modify(null, selectedModel);
+          
+          if (result && result.bpmnJson && result.bpmnXml) {
+            this.onBpmnJsonReceived(result.bpmnJson);
+            this.onBpmnXmlReceived(result.bpmnXml);
+            this.isLoading = false;
+            await this.talk(result.bpmnJson, selectedModel, true); // Make final comment
+            this.$nextTick(() => {
+              this.scrollToBottom();
+            });
+          }
+        } else {
+          // Not enough information yet, continue asking questions
+        this.messages.push({ 
+          content: data.analysis.response, 
+          role: 'assistant' 
+        });
+        
+        // Save process state
+        this.saveProcessState();
+        }
+        
+      } catch (error) {
+        console.error('Error analyzing process:', error);
         this.setError(error?.message);
       }
     },
@@ -679,6 +780,53 @@ export default {
         this.showApiKeysModal = true;
       }
     },
+    handleVoiceTranscript(transcript) {
+      // Add the transcribed text to the current input
+      this.currentInput = transcript;
+      // Focus on the textarea to show the transcribed text
+      this.$nextTick(() => {
+        const textarea = this.$el.querySelector('.input-textarea textarea');
+        if (textarea) {
+          textarea.focus();
+        }
+      });
+    },
+    handleVoiceError(error) {
+      console.error('Voice input error:', error);
+      this.setError(`Ошибка голосового ввода: ${error}`);
+    },
+    // Process management methods
+    saveProcessState() {
+      if (this.process) {
+        this.process.messages = [...this.messages];
+        this.process.messageCount = this.messages.length;
+        this.process.conversationHasImages = this.conversationHasImages;
+        this.process.updatedAt = new Date().toISOString();
+        
+        // Save to localStorage
+        const saved = localStorage.getItem('bpmn_processes');
+        if (saved) {
+          const processes = JSON.parse(saved);
+          const index = processes.findIndex(p => p.id === this.process.id);
+          if (index !== -1) {
+            processes[index] = this.process;
+            localStorage.setItem('bpmn_processes', JSON.stringify(processes));
+          }
+        }
+      }
+    },
+    loadProcessState() {
+      if (this.process && this.process.messages && this.process.messages.length > 0) {
+        this.messages = [...this.process.messages];
+        this.conversationHasImages = this.process.conversationHasImages || false;
+      } else if (this.process && (!this.process.messages || this.process.messages.length === 0)) {
+        // If no messages in process, add initial welcome message
+        this.messages = [{
+          content: "Добро пожаловать в BPMN Assistant! Я могу помочь вам понять и создать BPMN процессы. Давайте начнем с обсуждения ваших потребностей в BPMN или создания нового процесса с нуля. Как бы вы хотели начать?",
+          role: "assistant"
+        }];
+      }
+    },
   },
 };
 </script>
@@ -689,9 +837,10 @@ export default {
 .chat-interface {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: calc(100vh - 80px);
   max-width: 600px;
   margin: 0 auto;
+  overflow: hidden;
 }
 
 .sticky-top {
@@ -707,6 +856,8 @@ export default {
   flex-grow: 1;
   overflow-y: auto;
   padding: 16px;
+  min-height: 0;
+  max-height: calc(100vh - 200px);
 }
 
 .message-list {
@@ -732,8 +883,75 @@ export default {
   align-items: flex-end;
 }
 
+.input-container {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  background-color: #ffffff;
+  border: 2px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 12px 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: all 0.2s ease;
+}
+
+.input-container:focus-within {
+  border-color: var(--v-primary-base);
+  box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.1);
+}
+
+.input-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 8px;
+}
+
+.action-button {
+  min-width: 32px !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 6px !important;
+  background-color: #f3f4f6 !important;
+  border: 1px solid #d1d5db !important;
+  color: #374151 !important;
+  transition: all 0.2s ease !important;
+}
+
+.action-button:hover {
+  background-color: #e5e7eb !important;
+  border-color: #9ca3af !important;
+  color: #1f2937 !important;
+}
+
 .input-textarea {
   flex-grow: 1;
+  margin: 0 8px;
+}
+
+.input-textarea .v-field {
+  box-shadow: none !important;
+  border: none !important;
+  background-color: transparent !important;
+}
+
+.input-textarea .v-field__outline {
+  display: none !important;
+}
+
+.input-textarea .v-field__input {
+  color: #111827 !important;
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+  font-weight: 400 !important;
+}
+
+.input-textarea .v-field__input::placeholder {
+  color: #6b7280 !important;
+  opacity: 1 !important;
+  font-weight: 400 !important;
 }
 
 .app-title {
@@ -782,5 +1000,28 @@ export default {
 
 .attach-button {
   margin-right: 4px;
+}
+
+.send-button {
+  background-color: #3b82f6 !important;
+  color: white !important;
+  border: none !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1) !important;
+  transition: all 0.2s ease !important;
+}
+
+.send-button:hover {
+  background-color: #2563eb !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15) !important;
+}
+
+.send-button:disabled {
+  background-color: #9ca3af !important;
+  color: #6b7280 !important;
+}
+
+.skailab-logo-img {
+  height: 48px;
+  margin-right: 12px;
 }
 </style>

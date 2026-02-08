@@ -6,8 +6,8 @@ services:
       dockerfile: ./src/bpmn_assistant/Dockerfile
     ports:
         - "8000:8000"
-    env_file:
-      - ./src/bpmn_assistant/.env
+    environment:
+      - PORT=8000
     networks:
       - bpmn-network
 
@@ -24,6 +24,9 @@ services:
     build:
       context: .
       dockerfile: ./src/bpmn_frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_LAYOUT_BASE_URL: /layout
     ports:
       - "8080:80"
     depends_on:

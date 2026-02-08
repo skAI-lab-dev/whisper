@@ -53,6 +53,9 @@ export default {
       container: '#canvas',
     });
 
+    // Remove BPMN.IO watermark
+    this.removeWatermark();
+
     // this.bpmnViewer
     //   .importXML(initialDiagram)
     //   .then((result) => {
@@ -196,6 +199,37 @@ export default {
     setBpmnJson(value) {
       this.process = value;
     },
+    removeWatermark() {
+      // Remove watermark immediately and on interval
+      const removeWatermarkElements = () => {
+        const selectors = [
+          '.djs-powered-by',
+          '[class*="powered-by"]',
+          '[class*="powered"]',
+          '.bjs-powered-by',
+          'a[href*="bpmn.io"]',
+          'a[href*="camunda"]'
+        ];
+        
+        selectors.forEach(selector => {
+          const elements = document.querySelectorAll(selector);
+          elements.forEach(el => {
+            if (el && el.parentNode) {
+              el.parentNode.removeChild(el);
+            }
+          });
+        });
+      };
+
+      // Remove immediately
+      removeWatermarkElements();
+      
+      // Remove on interval to catch dynamically added watermarks
+      const interval = setInterval(removeWatermarkElements, 100);
+      
+      // Stop after 10 seconds
+      setTimeout(() => clearInterval(interval), 10000);
+    },
   },
 };
 </script>
@@ -221,5 +255,17 @@ export default {
   .canvas-container {
     flex: 5;
   }
+}
+
+/* Hide BPMN.IO watermark */
+.djs-powered-by,
+.djs-powered-by *,
+[class*="powered-by"],
+[class*="powered"],
+.bjs-powered-by,
+.bjs-powered-by * {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
 }
 </style>

@@ -1,6 +1,10 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, UploadFile, File, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.exceptions import RequestValidationError
 from starlette.middleware.cors import CORSMiddleware
+import openai
+import tempfile
+import os
 
 from bpmn_assistant.api.requests import (
     AvailableProvidersRequest,
@@ -45,6 +49,36 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Custom error handler for validation errors
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    # Translate common validation errors to Russian
+    error_messages = []
+    for error in exc.errors():
+        field = ".".join(str(x) for x in error["loc"][1:]) if len(error["loc"]) > 1 else str(error["loc"][0])
+        msg = error["msg"]
+        
+        # Translate common error messages
+        if "Input should be a valid list" in msg:
+            translated_msg = f"Поле '{field}' должно быть списком"
+        elif "Input should be a valid string" in msg:
+            translated_msg = f"Поле '{field}' должно быть строкой"
+        elif "Input should be a valid boolean" in msg:
+            translated_msg = f"Поле '{field}' должно быть логическим значением"
+        elif "Field required" in msg:
+            translated_msg = f"Поле '{field}' обязательно для заполнения"
+        elif "Input should be a valid integer" in msg:
+            translated_msg = f"Поле '{field}' должно быть числом"
+        else:
+            translated_msg = f"Ошибка валидации поля '{field}': {msg}"
+        
+        error_messages.append(translated_msg)
+    
+    return JSONResponse(
+        status_code=422,
+        content={"detail": error_messages}
+    )
 
 bpmn_modeling_service = BpmnModelingService()
 bpmn_xml_generator = BpmnXmlGenerator()
@@ -95,6 +129,27 @@ async def _determine_intent(request: DetermineIntentRequest) -> JSONResponse:
     return JSONResponse(content=intent)
 
 
+@app.post("/analyze")
+@handle_exceptions
+async def _analyze(request: DetermineIntentRequest) -> JSONResponse:
+    """
+    Analyze a process description and ask clarifying questions if needed.
+    """
+    llm_facade = get_llm_facade(request.model, api_keys=request.api_keys)
+    images = extract_images_from_message_history(request.message_history)
+    
+    analysis_result = bpmn_modeling_service.analyze_process(
+        llm_facade,
+        request.message_history,
+        images=images,
+    )
+    
+    return JSONResponse(content={
+        "ready_to_create": analysis_result.get("ready_to_create", False),
+        "analysis": analysis_result
+    })
+
+
 @app.post("/modify")
 @handle_exceptions
 async def _modify(request: ModifyBpmnRequest) -> JSONResponse:
@@ -117,11 +172,21 @@ async def _modify(request: ModifyBpmnRequest) -> JSONResponse:
             images=images,
         )
     else:
-        process = bpmn_modeling_service.create_bpmn(
-            llm_facade,
-            request.message_history,
-            images=images,
-        )
+        # Check if we should analyze first or create directly
+        if bpmn_modeling_service.should_create_diagram(llm_facade, request.message_history, images):
+            process = bpmn_modeling_service.create_bpmn(
+                llm_facade,
+                request.message_history,
+                images=images,
+            )
+        else:
+            # Return analysis instead of creating diagram
+            analysis = bpmn_modeling_service.analyze_process(
+                llm_facade,
+                request.message_history,
+                images=images,
+            )
+            return JSONResponse(content={"analysis": analysis, "needs_analysis": True})
 
     bpmn_xml_string = bpmn_xml_generator.create_bpmn_xml(process)
     return JSONResponse(content={"bpmn_xml": bpmn_xml_string, "bpmn_json": process})
@@ -143,3 +208,39 @@ async def _talk(request: ConversationalRequest) -> StreamingResponse:
         )
 
     return StreamingResponse(response_generator)
+
+
+@app.post("/transcribe_audio")
+@handle_exceptions
+async def _transcribe_audio(audio_file: UploadFile = File(...)) -> JSONResponse:
+    """
+    Transcribe audio file using OpenAI Whisper
+    """
+    try:
+        # Create a temporary file to store the uploaded audio
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".webm") as temp_file:
+            content = await audio_file.read()
+            temp_file.write(content)
+            temp_file_path = temp_file.name
+        
+        # Initialize OpenAI client
+        client = openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+        
+        # Transcribe the audio file
+        with open(temp_file_path, "rb") as audio_file_obj:
+            transcript = client.audio.transcriptions.create(
+                model="whisper-1",
+                file=audio_file_obj,
+                language="ru"  # Set to Russian for better transcription
+            )
+        
+        # Clean up the temporary file
+        os.unlink(temp_file_path)
+        
+        return JSONResponse(content={"transcript": transcript.text})
+        
+    except Exception as e:
+        # Clean up the temporary file if it exists
+        if 'temp_file_path' in locals() and os.path.exists(temp_file_path):
+            os.unlink(temp_file_path)
+        raise e

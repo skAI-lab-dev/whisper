@@ -8,6 +8,7 @@ from bpmn_assistant.services.process_editing import (
     BpmnEditingService,
     define_change_request,
 )
+from bpmn_assistant.services.deep_analysis_service import DeepAnalysisService
 from bpmn_assistant.utils import message_history_to_string
 
 from .validate_bpmn import validate_bpmn
@@ -20,6 +21,7 @@ class BpmnModelingService:
 
     def __init__(self):
         self.prompt_processor = PromptTemplateProcessor()
+        self.deep_analysis_service = DeepAnalysisService()
 
     def create_bpmn(
         self,
@@ -86,3 +88,45 @@ class BpmnModelingService:
         bpmn_editor_service = BpmnEditingService(llm_facade, process, change_request)
 
         return bpmn_editor_service.edit_bpmn()
+
+    def analyze_process(
+        self,
+        llm_facade: LLMFacade,
+        message_history: list[MessageItem],
+        images: list[MessageImage] | None = None,
+    ) -> str:
+        """
+        Analyze a process description and ask clarifying questions if needed.
+        
+        Args:
+            llm_facade: The LLMFacade object.
+            message_history: The message history.
+            images: Optional list of images to attach to the request.
+            
+        Returns:
+            String containing analysis and questions for the user.
+        """
+        return self.deep_analysis_service.perform_deep_analysis(
+            llm_facade, message_history, images
+        )
+
+    def should_create_diagram(
+        self,
+        llm_facade: LLMFacade,
+        message_history: list[MessageItem],
+        images: list[MessageImage] | None = None,
+    ) -> bool:
+        """
+        Determine if there's enough information to create a BPMN diagram.
+        
+        Args:
+            llm_facade: The LLMFacade object.
+            message_history: The message history.
+            images: Optional list of images to attach to the request.
+            
+        Returns:
+            Boolean indicating whether to create the diagram.
+        """
+        return self.deep_analysis_service.should_create_diagram(
+            llm_facade, message_history, images
+        )

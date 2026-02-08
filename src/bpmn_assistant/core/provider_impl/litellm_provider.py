@@ -200,7 +200,30 @@ class LiteLLMProvider(LLMProvider):
             except json.decoder.JSONDecodeError as e:
                 logger.error(f"JSONDecodeError: {e}")
                 logger.error(f"Raw output: {raw_output}")
-                raise Exception("Invalid JSON response from LLM") from e
+                
+                # Try to extract JSON from the response
+                import re
+                json_match = re.search(r'\{[^}]*\}', raw_output)
+                if json_match:
+                    try:
+                        extracted_json = json.loads(json_match.group())
+                        if isinstance(extracted_json, dict):
+                            logger.info(f"Successfully extracted JSON from response: {extracted_json}")
+                            return extracted_json
+                    except json.decoder.JSONDecodeError:
+                        pass
+                
+                # Fallback: return default intent based on content
+                if "modify" in raw_output.lower() or "create" in raw_output.lower() or "build" in raw_output.lower():
+                    logger.info("Fallback: returning modify intent")
+                    return {"intent": "modify"}
+                elif "analyze" in raw_output.lower() or "describe" in raw_output.lower():
+                    logger.info("Fallback: returning analyze intent")
+                    return {"intent": "analyze"}
+                else:
+                    logger.info("Fallback: returning talk intent")
+                    return {"intent": "talk"}
+                
         elif self.output_mode == OutputMode.TEXT:
             return raw_output
         else:

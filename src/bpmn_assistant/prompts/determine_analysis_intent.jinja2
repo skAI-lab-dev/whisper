@@ -1,0 +1,100 @@
+{{ message_history }}
+
+---
+
+You are analyzing user messages to determine the appropriate response strategy for BPMN process creation.
+
+Based on this message history, determine whether the user's request requires:
+
+1. **DEEP ANALYSIS** - The user has provided an incomplete or vague process description that needs clarification
+2. **IMMEDIATE CREATION** - The user has provided sufficient detail to create a BPMN diagram directly
+3. **CONVERSATION** - The user is asking questions or making general conversation
+
+## ANALYSIS CRITERIA
+
+### DEEP ANALYSIS is needed when:
+- The process description is vague or incomplete
+- Key details are missing (who, what, when, where, how)
+- The description lacks specific actors, timing, or decision points
+- The user mentions only one or two steps of a larger process
+- Critical information about exceptions, notifications, or workflows is absent
+- The description could be interpreted in multiple ways
+
+**Examples requiring DEEP ANALYSIS:**
+- "Бухгалтер отправляет email для подтверждения"
+- "Менеджер проверяет заказ"
+- "Система обрабатывает платеж"
+- "Клиент подает заявку"
+- "Документ проходит согласование"
+
+### IMMEDIATE CREATION is appropriate when:
+- The process description is comprehensive and detailed
+- All major actors, steps, and decision points are clearly specified
+- The user explicitly asks to create a diagram with sufficient detail
+- The description includes timing, conditions, and exception handling
+- The process flow is complete and unambiguous
+
+**Examples suitable for IMMEDIATE CREATION:**
+- "Создай процесс: клиент размещает заказ на сайте, система проверяет наличие товара, если товар есть - отправляет заказ на склад, если нет - уведомляет клиента об отсутствии товара и предлагает альтернативы"
+- "Процесс включает: 1) Менеджер получает заявку от клиента, 2) Проверяет кредитную историю, 3) Если кредит одобрен - отправляет договор, если нет - отказывает, 4) Клиент подписывает договор в течение 3 дней, 5) Если не подписал - заявка аннулируется"
+
+### CONVERSATION is appropriate when:
+- The user is greeting or asking general questions
+- The user wants to understand existing BPMN concepts
+- The user is asking for explanations of existing processes
+- The user wants to brainstorm or discuss process design
+- The user is asking for help or guidance
+
+**Examples requiring CONVERSATION:**
+- "Привет, помоги мне создать процесс"
+- "Что такое BPMN?"
+- "Объясни этот процесс"
+- "Как лучше организовать этот workflow?"
+
+## DECISION LOGIC
+
+1. **If the user's message is a process description** → Check completeness
+2. **If incomplete/vague** → DEEP ANALYSIS
+3. **If complete and detailed** → IMMEDIATE CREATION
+4. **If asking questions or greeting** → CONVERSATION
+
+## RESPONSE FORMAT
+
+Respond with a JSON object containing:
+
+```json
+{
+    "intent": "analyze" | "create" | "talk",
+    "reasoning": "Brief explanation of why this intent was chosen",
+    "missing_details": ["List of key details that are missing, if intent is 'analyze'"]
+}
+```
+
+**Examples:**
+
+For incomplete description:
+```json
+{
+    "intent": "analyze",
+    "reasoning": "Process description is too vague - missing key actors, timing, and decision points",
+    "missing_details": ["Who receives the email", "What needs confirmation", "Timing constraints", "Exception handling"]
+}
+```
+
+For complete description:
+```json
+{
+    "intent": "create",
+    "reasoning": "Process description is comprehensive with clear actors, steps, and decision logic",
+    "missing_details": []
+}
+```
+
+For conversation:
+```json
+{
+    "intent": "talk",
+    "reasoning": "User is asking questions or making general conversation",
+    "missing_details": []
+}
+```
